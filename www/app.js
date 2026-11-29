@@ -795,7 +795,12 @@ if (!data.text) {
 }
 
 
-        aiResult.innerHTML = `
+        
+    window.studyChapterText = data.text;
+    window.studySubject = subject;
+    window.studyChapter = chapter;
+
+    aiResult.innerHTML = `
       <div class="panel study-result">
 
         <h2>🎓 شرح الشابتر - StudyFlow</h2>
@@ -816,8 +821,18 @@ if (!data.text) {
 
         ${organizeStudyText(data.text)}
 
+        <div class="panel" id="quizPanel">
+          <h2>🎯 اختبر نفسك</h2>
+          <p>هل أنت مستعد لاختبار فهمك للشابتر؟</p>
+          <button id="startQuizBtn">
+            🚀 ابدأ الامتحان التفاعلي
+          </button>
+          <div id="quizResult"></div>
+        </div>
+
       </div>
     `;
+
 
   } catch (error) {
     aiResult.innerHTML = `
@@ -832,3 +847,287 @@ if (!data.text) {
     aiButton.textContent = "✨ إنشاء الملخص الذكي";
   }
 });
+
+
+let studyQuizQuestions = [];
+let studyQuizIndex = 0;
+let studyQuizScore = 0;
+let studyQuizAnswered = false;
+
+document.addEventListener("click", async (event) => {
+
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+
+  // بدء الامتحان
+  if (target.closest("#startQuizBtn")) {
+
+    const result = document.getElementById("quizResult");
+    const startBtn = document.getElementById("startQuizBtn");
+
+    if (!window.studyChapterText) {
+      result.textContent = "ارفع الشابتر وحلله أولاً.";
+      return;
+    }
+
+    startBtn.disabled = true;
+    startBtn.textContent = "⏳ جاري إعداد الامتحان...";
+
+    try {
+      const response = await fetch(
+        "https://studyflow-ai.alshabrawy339.workers.dev",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            model: $("aiModel").value,
+            prompt: `
+أنشئ امتحاناً تفاعلياً من محتوى الشابتر التالي.
+
+المادة: ${window.studySubject}
+الشابتر: ${window.studyChapter}
+
+المطلوب:
+- 10 أسئلة اختيار من متعدد.
+- كل سؤال له 4 اختيارات.
+- سؤال واحد فقط صحيح.
+- اجعل الأسئلة متنوعة وتقيس الفهم والتطبيق.
+- اكتب تفسيراً واضحاً للإجابة الصحيحة.
+- لا تستخدم معلومات خارج محتوى الشابتر.
+
+أعد النتيجة بصيغة JSON فقط، دون Markdown أو أي نص إضافي.
+
+التنسيق المطلوب:
+{
+  "questions": [
+    {
+      "question": "نص السؤال",
+      "options": [
+        "الاختيار الأول",
+        "الاختيار الثاني",
+        "الاختيار الثالث",
+        "الاختيار الرابع"
+      ],
+      "answer": 0,
+      "explanation": "تفسير الإجابة الصحيحة"
+    }
+  ]
+}
+
+مهم: answer هو رقم الاختيار الصحيح ويبدأ من صفر.
+
+محتوى الشابتر:
+${window.studyChapterText}
+            `
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "فشل إنشاء الامتحان.");
+      }
+
+      let quizText = data.text || "";
+
+      quizText = quizText
+        .replace(/```json/gi, "")
+        .replace(/```/g, "")
+        .trim();
+
+      const firstBrace = quizText.indexOf("{");
+      const lastBrace = quizText.lastIndexOf("}");
+
+      if (firstBrace === -1 || lastBrace === -1) {
+        throw new Error("لم يصل الامتحان بصيغة صحيحة.");
+      }
+
+      const quizData = JSON.parse(
+        quizText.substring(firstBrace, lastBrace + 1)
+      );
+
+      if (
+        !Array.isArray(quizData.questions) ||
+        quizData.questions.length === 0
+      ) {
+        throw new Error("لم يتم إنشاء أسئلة.");
+      }
+
+      studyQuizQuestions = quizData.questions;
+
+      studyQuizQuestions.forEach(q => {
+        if (
+          !q.question ||
+          !Array.isArray(q.options) ||
+          q.options.length !== 4 ||
+          !Number.isInteger(q.answer) ||
+          q.answer < 0 ||
+          q.answer > 3
+        ) {
+          throw new Error("بعض الأسئلة غير مكتملة.");
+        }
+      });
+
+      studyQuizIndex = 0;
+      studyQuizScore = 0;
+      studyQuizAnswered = false;
+
+      startBtn.style.display = "none";
+
+      showStudyQuizQuestion();
+
+    } catch (error) {
+      result.innerHTML = `
+        <p style="color:#ff7070">
+          ${escapeHTML(error.message)}
+        </p>
+      `;
+
+      startBtn.disabled = false;
+      startBtn.textContent = "🔄 حاول مرة أخرى";
+    }
+  }
+
+  // اختيار إجابة
+  const optionBtn = target.closest("[data-quiz-option]");
+
+  if (optionBtn && !studyQuizAnswered) {
+
+    const selected = Number(optionBtn.dataset.quizOption);
+    const question = studyQuizQuestions[studyQuizIndex];
+
+    studyQuizAnswered = true;
+
+    const correct = selected === question.answer;
+
+    if (correct) studyQuizScore++;
+
+    document.querySelectorAll("[data-quiz-option]")
+      .forEach(btn => {
+        btn.disabled = true;
+
+        if (Number(btn.dataset.quizOption) === question.answer) {
+          btn.style.background = "#16834a";
+          btn.style.color = "white";
+        } else if (btn === optionBtn && !correct) {
+          btn.style.background = "#b83232";
+          btn.style.color = "white";
+        }
+      });
+
+    const feedback = document.getElementById("quizFeedback");
+
+    feedback.innerHTML = `
+      <div class="panel">
+        <h3 style="color:${correct ? "#16a34a" : "#ef4444"}">
+          ${correct ? "✅ إجابة صحيحة!" : "❌ إجابة غير صحيحة"}
+        </h3>
+
+        <p>
+          <strong>التفسير:</strong>
+          ${escapeHTML(question.explanation || "لا يوجد تفسير إضافي.")}
+        </p>
+
+        <button id="nextQuizBtn">
+          ${studyQuizIndex === studyQuizQuestions.length - 1
+            ? "🏁 عرض النتيجة"
+            : "السؤال التالي ←"}
+        </button>
+      </div>
+    `;
+  }
+
+  // الانتقال للسؤال التالي
+  if (target.closest("#nextQuizBtn")) {
+    studyQuizIndex++;
+
+    if (studyQuizIndex < studyQuizQuestions.length) {
+      showStudyQuizQuestion();
+    } else {
+      showStudyQuizFinalResult();
+    }
+  }
+
+  // إعادة الامتحان
+  if (target.closest("#restartQuizBtn")) {
+    studyQuizIndex = 0;
+    studyQuizScore = 0;
+    studyQuizAnswered = false;
+    showStudyQuizQuestion();
+  }
+
+});
+
+function showStudyQuizQuestion() {
+
+  const result = document.getElementById("quizResult");
+  const q = studyQuizQuestions[studyQuizIndex];
+
+  studyQuizAnswered = false;
+
+  result.innerHTML = `
+    <div class="panel">
+
+      <p>
+        السؤال ${studyQuizIndex + 1}
+        من ${studyQuizQuestions.length}
+      </p>
+
+      <h3>${escapeHTML(q.question)}</h3>
+
+      <div style="display:grid;gap:10px;margin-top:15px">
+
+        ${q.options.map((option, index) => `
+          <button
+            data-quiz-option="${index}"
+            style="padding:13px;border-radius:10px;text-align:right"
+          >
+            ${index + 1}. ${escapeHTML(option)}
+          </button>
+        `).join("")}
+
+      </div>
+
+      <div id="quizFeedback"></div>
+
+    </div>
+  `;
+}
+
+function showStudyQuizFinalResult() {
+
+  const result = document.getElementById("quizResult");
+
+  const percentage = Math.round(
+    (studyQuizScore / studyQuizQuestions.length) * 100
+  );
+
+  result.innerHTML = `
+    <div class="panel" style="text-align:center">
+
+      <h2>🏆 انتهى الامتحان!</h2>
+
+      <h1>${studyQuizScore} / ${studyQuizQuestions.length}</h1>
+
+      <h2>${percentage}%</h2>
+
+      <p>
+        ${
+          percentage >= 80
+            ? "🌟 ممتاز! فهمك للشابتر رائع."
+            : percentage >= 50
+              ? "👏 جيد! راجع بعض النقاط وحاول مرة أخرى."
+              : "💪 محتاج مراجعة أكثر، لا تستسلم!"
+        }
+      </p>
+
+      <button id="restartQuizBtn">
+        🔄 أعد الامتحان
+      </button>
+
+    </div>
+  `;
+}
