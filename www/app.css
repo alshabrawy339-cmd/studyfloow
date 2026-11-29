@@ -490,4 +490,60 @@ body.light .hero, body.light .timer-card {
   font-size: 12px;
   margin-top: 8px;
 }
+/* StudyFlow - Smart Study Result */
+
+.study-result {
+  line-height: 1.9;
+  direction: rtl;
+  text-align: right;
+}
+
+.study-result h2 {
+  color: var(--primary, #6366f1);
+  margin-bottom: 12px;
+}
+
+.study-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.study-toolbar button {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  background: var(--primary, #6366f1);
+  color: white;
+}
+
+.study-section {
+  margin: 12px 0;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--card-bg, transparent);
+}
+
+.study-section summary {
+  padding: 14px;
+  cursor: pointer;
+  font-weight: bold;
+  background: rgba(99, 102, 241, 0.1);
+}
+
+.study-section-content {
+  padding: 14px;
+  line-height: 2;
+}
+
+.study-point {
+  padding: 8px 12px;
+  margin: 8px 0;
+  border-right: 3px solid #6366f1;
+  background: rgba(99, 102, 241, 0.08);
+  border-radius: 8px;
+}
 
