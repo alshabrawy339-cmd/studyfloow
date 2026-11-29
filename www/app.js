@@ -590,46 +590,97 @@ async function extractPDFText(file) {
   return fullText.trim();
 }
 
+
 aiButton.addEventListener("click", async () => {
   try {
     aiButton.disabled = true;
-    aiButton.textContent = "⏳ جاري تجهيز الشابتر...";
+    aiButton.textContent = "⏳ الأستاذ الذكي يعمل...";
 
     let text = aiText.value.trim();
-
     const file = aiFile.files[0];
 
     if (file) {
       if (!file.name.toLowerCase().endsWith(".pdf")) {
-        throw new Error("من فضلك اختر ملف PDF صحيح.");
+        throw new Error("اختر ملف PDF صحيح.");
       }
-
       text = await extractPDFText(file);
       aiText.value = text;
     }
 
     if (!text) {
-      throw new Error("ارفع ملف PDF أو الصق نص الشابتر أولًا.");
+      throw new Error("ارفع ملف PDF أو الصق نص الشابتر أولاً.");
     }
 
     if (text.length < 100) {
-      throw new Error(
-        "النص المستخرج قصير جدًا. قد يكون الملف صورًا ممسوحة ضوئيًا ويحتاج OCR."
-      );
+      throw new Error("النص قصير جدًا للتحليل.");
     }
 
-    const subject = $("chapterSubject").value.trim() || "غير محددة";
-    const chapter = $("chapterName").value.trim() || "شابتر جديد";
+    if (text.length > 30000) {
+      throw new Error("الشابتر طويل جدًا. قسّمه إلى أجزاء أصغر.");
+    }
+
+    const subject =
+      $("chapterSubject").value.trim() || "غير محددة";
+
+    const chapter =
+      $("chapterName").value.trim() || "شابتر جديد";
+
+    const level =
+      $("chapterLevel").value || "جامعي";
+
+    aiResult.innerHTML =
+      "<div class='panel'>⏳ جاري التواصل مع الأستاذ الذكي...</div>";
+
+    const response = await fetch(
+      "https://studyflow-ai.alshabrawy339.workers.dev",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          prompt: `
+أنت أستاذ جامعي أكاديمي في تطبيق StudyFlow.
+
+المادة: ${subject}
+الشابتر: ${chapter}
+المستوى: ${level}
+
+حلل محتوى الشابتر وقدم:
+1. ملخصًا أكاديميًا منظمًا.
+2. شرحًا للمفاهيم الأساسية بالتفصيل.
+3. أمثلة تطبيقية محلولة.
+4. المصطلحات المهمة بالعربية والإنجليزية.
+5. عشرة أسئلة اختيار من متعدد مع الإجابات والتفسير.
+6. خمسة أسئلة صح وخطأ مع التصحيح.
+7. أهم النقاط التي يجب على الطالب مراجعتها.
+
+استخدم عناوين واضحة وتنسيقًا منظمًا.
+لا تخترع معلومات غير موجودة في المحتوى.
+
+محتوى الشابتر:
+${text}
+          `
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "فشل الاتصال بـ Gemini.");
+    }
+
+    if (!data.text) {
+      throw new Error("لم يصل رد من الأستاذ الذكي.");
+    }
 
     aiResult.innerHTML = `
       <div class="panel">
-        <h3>✅ تم تجهيز الشابتر بنجاح</h3>
-        <p>المادة: ${escapeHTML(subject)}</p>
-        <p>الشابتر: ${escapeHTML(chapter)}</p>
-        <p>عدد الحروف: ${text.length.toLocaleString("ar-EG")}</p>
-        <p class="muted">
-          أصبح محتوى الشابتر جاهزًا للتحليل بواسطة الأستاذ الذكي.
-        </p>
+        <h3>🎓 الأستاذ الذكي - StudyFlow</h3>
+        <div style="white-space:pre-wrap;line-height:1.9">
+          ${escapeHTML(data.text)}
+        </div>
       </div>
     `;
 
@@ -646,4 +697,3 @@ aiButton.addEventListener("click", async () => {
     aiButton.textContent = "✨ إنشاء الملخص الذكي";
   }
 });
-
