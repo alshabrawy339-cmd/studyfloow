@@ -1,4 +1,4 @@
-body { background: red !important; }
+
 :root {
   --bg: #101426;
   --card: #1c2238;
@@ -462,3 +462,32 @@ body.light .hero, body.light .timer-card {
     grid-template-columns: 1fr;
   }
     }
+
+.creator-card {
+  text-align: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 24px 15px;
+  margin: 25px 0;
+}
+
+.creator-icon {
+  font-size: 30px;
+  color: var(--purple);
+  margin-bottom: 10px;
+}
+
+.creator-card h3 {
+  color: var(--purple);
+  font-size: 19px;
+  margin: 10px 0;
+}
+
+.creator-label,
+.creator-love {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 8px;
+}
+
