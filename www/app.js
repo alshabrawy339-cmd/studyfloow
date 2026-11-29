@@ -548,3 +548,102 @@ renderSchedule();
 renderStats();
 renderNotes();
 updateTimerDisplay();
+
+/* =================================
+   STUDYFLOW AI - PDF READER
+================================= */
+
+const aiFile = $("chapterFile");
+const aiText = $("chapterText");
+const aiButton = $("generateSummary");
+const aiResult = $("aiResult");
+
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+
+async function extractPDFText(file) {
+  if (!window.pdfjsLib) {
+    throw new Error("مكتبة قراءة PDF لم يتم تحميلها. اتصل بالإنترنت وحاول مجددًا.");
+  }
+
+  const buffer = await file.arrayBuffer();
+
+  const pdf = await pdfjsLib.getDocument({
+    data: new Uint8Array(buffer)
+  }).promise;
+
+  let fullText = "";
+
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+    const page = await pdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+
+    const pageText = content.items
+      .map(item => item.str)
+      .join(" ");
+
+    fullText += `\n\n--- الصفحة ${pageNumber} ---\n${pageText}`;
+  }
+
+  return fullText.trim();
+}
+
+aiButton.addEventListener("click", async () => {
+  try {
+    aiButton.disabled = true;
+    aiButton.textContent = "⏳ جاري تجهيز الشابتر...";
+
+    let text = aiText.value.trim();
+
+    const file = aiFile.files[0];
+
+    if (file) {
+      if (!file.name.toLowerCase().endsWith(".pdf")) {
+        throw new Error("من فضلك اختر ملف PDF صحيح.");
+      }
+
+      text = await extractPDFText(file);
+      aiText.value = text;
+    }
+
+    if (!text) {
+      throw new Error("ارفع ملف PDF أو الصق نص الشابتر أولًا.");
+    }
+
+    if (text.length < 100) {
+      throw new Error(
+        "النص المستخرج قصير جدًا. قد يكون الملف صورًا ممسوحة ضوئيًا ويحتاج OCR."
+      );
+    }
+
+    const subject = $("chapterSubject").value.trim() || "غير محددة";
+    const chapter = $("chapterName").value.trim() || "شابتر جديد";
+
+    aiResult.innerHTML = `
+      <div class="panel">
+        <h3>✅ تم تجهيز الشابتر بنجاح</h3>
+        <p>المادة: ${escapeHTML(subject)}</p>
+        <p>الشابتر: ${escapeHTML(chapter)}</p>
+        <p>عدد الحروف: ${text.length.toLocaleString("ar-EG")}</p>
+        <p class="muted">
+          أصبح محتوى الشابتر جاهزًا للتحليل بواسطة الأستاذ الذكي.
+        </p>
+      </div>
+    `;
+
+  } catch (error) {
+    aiResult.innerHTML = `
+      <div class="panel">
+        <p style="color:#ff7070">
+          ${escapeHTML(error.message)}
+        </p>
+      </div>
+    `;
+  } finally {
+    aiButton.disabled = false;
+    aiButton.textContent = "✨ إنشاء الملخص الذكي";
+  }
+});
+
