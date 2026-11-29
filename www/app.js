@@ -563,9 +563,14 @@ if (window.pdfjsLib) {
     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 }
 
+
 async function extractPDFText(file) {
   if (!window.pdfjsLib) {
-    throw new Error("مكتبة قراءة PDF لم يتم تحميلها. اتصل بالإنترنت وحاول مجددًا.");
+    throw new Error("مكتبة PDF.js غير محملة.");
+  }
+
+  if (!window.Tesseract) {
+    throw new Error("مكتبة OCR غير محملة. تحقق من الإنترنت.");
   }
 
   const buffer = await file.arrayBuffer();
@@ -575,20 +580,58 @@ async function extractPDFText(file) {
   }).promise;
 
   let fullText = "";
+  let ocrWorker = null;
 
-  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-    const page = await pdf.getPage(pageNumber);
-    const content = await page.getTextContent();
+  try {
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
 
-    const pageText = content.items
-      .map(item => item.str)
-      .join(" ");
+      let pageText = content.items
+        .map(item => item.str)
+        .join(" ")
+        .trim();
 
-    fullText += `\n\n--- الصفحة ${pageNumber} ---\n${pageText}`;
+      if (pageText.length < 60) {
+        if (!ocrWorker) {
+          aiButton.textContent = "⏳ تجهيز قارئ الصور...";
+          ocrWorker = await Tesseract.createWorker("eng+ara");
+        }
+
+        aiButton.textContent =
+          `📖 قراءة الصفحة ${pageNumber} من ${pdf.numPages}...`;
+
+        const viewport = page.getViewport({ scale: 2 });
+        const canvas = document.createElement("canvas");
+
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        const context = canvas.getContext("2d");
+
+        await page.render({
+          canvasContext: context,
+          viewport
+        }).promise;
+
+        const result = await ocrWorker.recognize(canvas);
+        pageText = result.data.text.trim();
+
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+
+      fullText += `\n\n--- الصفحة ${pageNumber} ---\n${pageText}`;
+    }
+  } finally {
+    if (ocrWorker) {
+      await ocrWorker.terminate();
+    }
   }
 
   return fullText.trim();
 }
+
 
 function organizeStudyText(rawText) {
   const lines = rawText.split("\n");
