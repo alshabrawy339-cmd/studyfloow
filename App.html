@@ -1,0 +1,235 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101426">
+  <title>StudyFlow</title>
+  <link rel="stylesheet" href="App.css">
+</head>
+<body>
+
+<div class="app">
+
+  <header class="topbar">
+    <div>
+      <div class="brand"><span>✦</span> StudyFlow</div>
+      <p id="todayDate" class="muted"></p>
+    </div>
+    <button class="avatar" id="settingsBtn">S</button>
+  </header>
+
+  <main id="mainContent">
+
+    <section class="page active" id="homePage">
+      <div class="hero">
+        <p>أهلاً بيك يا بطل 👋</p>
+        <h1>خلّي يومك <span>إنجاز!</span></h1>
+        <p class="muted">كل خطوة صغيرة بتقربك من هدفك.</p>
+        <div class="progress-info">
+          <span>إنجاز مهامك اليوم</span>
+          <strong id="homePercent">0%</strong>
+        </div>
+        <div class="progress"><div id="homeProgress"></div></div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span>📚</span>
+          <strong id="homeTasks">0</strong>
+          <small>إجمالي المهام</small>
+        </div>
+        <div class="stat-card">
+          <span>✅</span>
+          <strong id="homeDone">0</strong>
+          <small>مهام مكتملة</small>
+        </div>
+        <div class="stat-card">
+          <span>⏱️</span>
+          <strong id="homeHours">0</strong>
+          <small>ساعات تركيز</small>
+        </div>
+        <div class="stat-card">
+          <span>📖</span>
+          <strong id="homeSubjects">0</strong>
+          <small>مواد دراسية</small>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2>مهامك القادمة</h2>
+        <button class="text-btn" data-page="tasksPage">عرض الكل ←</button>
+      </div>
+      <div id="homeTaskList"></div>
+
+      <div class="section-head">
+        <h2>ابدأ جلسة تركيز</h2>
+      </div>
+      <div class="focus-card">
+        <div>
+          <span>🍅</span>
+          <h3>وقت الإنجاز!</h3>
+          <p class="muted">خصص وقتك وابتعد عن المشتتات.</p>
+        </div>
+        <button class="primary-btn" data-page="focusPage">ابدأ الآن</button>
+      </div>
+    </section>
+
+    <section class="page" id="tasksPage">
+      <div class="page-heading">
+        <h1>المهام 📌</h1>
+        <p class="muted">رتب أولوياتك وأنجز أهدافك.</p>
+      </div>
+      <form id="taskForm" class="panel">
+        <label>اسم المهمة</label>
+        <input id="taskInput" placeholder="مثلاً: حل واجب Programming" required>
+        <label>المادة</label>
+        <select id="taskSubject"></select>
+        <label>تاريخ التسليم</label>
+        <input id="taskDate" type="date">
+        <label>الأولوية</label>
+        <select id="taskPriority">
+          <option value="عادية">عادية</option>
+          <option value="مهمة">مهمة</option>
+          <option value="عاجلة">عاجلة</option>
+        </select>
+        <button class="primary-btn full">+ إضافة المهمة</button>
+      </form>
+      <div class="filter-row">
+        <button class="filter active" data-filter="all">الكل</button>
+        <button class="filter" data-filter="pending">قيد التنفيذ</button>
+        <button class="filter" data-filter="done">مكتملة</button>
+      </div>
+      <div id="taskList"></div>
+    </section>
+
+    <section class="page" id="subjectsPage">
+      <div class="page-heading">
+        <h1>موادي الدراسية 📚</h1>
+        <p class="muted">تابع تقدمك في كل مادة.</p>
+      </div>
+      <form id="subjectForm" class="panel">
+        <label>إضافة مادة جديدة</label>
+        <div class="inline-form">
+          <input id="subjectInput" placeholder="اسم المادة" required>
+          <button class="primary-btn">إضافة</button>
+        </div>
+      </form>
+      <div id="subjectList" class="subject-grid"></div>
+    </section>
+
+    <section class="page" id="schedulePage">
+      <div class="page-heading">
+        <h1>جدول المذاكرة 🗓️</h1>
+        <p class="muted">خطط أسبوعك بذكاء.</p>
+      </div>
+      <form id="scheduleForm" class="panel">
+        <label>اسم المحاضرة أو الجلسة</label>
+        <input id="scheduleTitle" placeholder="مثلاً: مراجعة رياضيات" required>
+        <label>اليوم</label>
+        <select id="scheduleDay">
+          <option>السبت</option><option>الأحد</option>
+          <option>الإثنين</option><option>الثلاثاء</option>
+          <option>الأربعاء</option><option>الخميس</option>
+          <option>الجمعة</option>
+        </select>
+        <label>الوقت</label>
+        <input id="scheduleTime" type="time" required>
+        <button class="primary-btn full">+ إضافة للجدول</button>
+      </form>
+      <div id="scheduleList"></div>
+    </section>
+
+    <section class="page" id="focusPage">
+      <div class="page-heading">
+        <h1>منطقة التركيز 🎯</h1>
+        <p class="muted">جلسة واحدة ممكن تغير يومك.</p>
+      </div>
+      <div class="timer-card">
+        <div id="timerMode">وقت التركيز</div>
+        <div id="timerDisplay">25:00</div>
+        <p class="muted">ركز في مهمة واحدة فقط.</p>
+        <div class="timer-actions">
+          <button class="primary-btn" id="timerStart">ابدأ</button>
+          <button class="secondary-btn" id="timerReset">إعادة</button>
+        </div>
+        <div class="timer-options">
+          <button class="filter active" data-minutes="25">25 دقيقة</button>
+          <button class="filter" data-minutes="50">50 دقيقة</button>
+          <button class="filter" data-minutes="5">استراحة 5 دقائق</button>
+        </div>
+        <p class="muted" id="focusSessions">جلسات مكتملة: 0</p>
+      </div>
+    </section>
+
+    <section class="page" id="statsPage">
+      <div class="page-heading">
+        <h1>إحصائياتي 📊</h1>
+        <p class="muted">شوف تطورك واستمر.</p>
+      </div>
+      <div class="panel">
+        <h3>معدل إنجاز المهام</h3>
+        <div class="big-number" id="statsPercent">0%</div>
+        <div class="progress"><div id="statsProgress"></div></div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card"><strong id="statsTotal">0</strong><small>كل المهام</small></div>
+        <div class="stat-card"><strong id="statsDone">0</strong><small>المكتملة</small></div>
+        <div class="stat-card"><strong id="statsMinutes">0</strong><small>دقيقة تركيز</small></div>
+        <div class="stat-card"><strong id="statsSessions">0</strong><small>جلسة تركيز</small></div>
+      </div>
+      <div class="panel">
+        <h3>تقدم المواد</h3>
+        <div id="subjectStats"></div>
+      </div>
+    </section>
+
+    <section class="page" id="notesPage">
+      <div class="page-heading">
+        <h1>ملاحظاتي 📝</h1>
+        <p class="muted">كل أفكارك في مكان واحد.</p>
+      </div>
+      <form id="noteForm" class="panel">
+        <label>عنوان الملاحظة</label>
+        <input id="noteTitle" placeholder="عنوان الملاحظة" required>
+        <label>المحتوى</label>
+        <textarea id="noteContent" placeholder="اكتب ملاحظاتك هنا..." required></textarea>
+        <button class="primary-btn full">حفظ الملاحظة</button>
+      </form>
+      <div id="notesList"></div>
+    </section>
+
+    <section class="page" id="settingsPage">
+      <div class="page-heading">
+        <h1>الإعدادات ⚙️</h1>
+        <p class="muted">تحكم في تطبيقك.</p>
+      </div>
+      <div class="panel settings-list">
+        <button id="themeBtn">🌙 تغيير المظهر</button>
+        <button id="exportBtn">📥 تصدير نسخة احتياطية</button>
+        <button id="importBtn">📤 استيراد نسخة احتياطية</button>
+        <input type="file" id="importFile" accept=".json" hidden>
+        <button id="clearBtn" class="danger">🗑️ مسح جميع البيانات</button>
+      </div>
+      <p class="muted center">StudyFlow © 2026</p>
+      <p class="muted center">خطوة صغيرة كل يوم تصنع فرقاً كبيراً 💜</p>
+    </section>
+
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-page="homePage">🏠<small>الرئيسية</small></button>
+    <button class="nav-btn" data-page="tasksPage">☑️<small>المهام</small></button>
+    <button class="nav-btn" data-page="subjectsPage">📚<small>المواد</small></button>
+    <button class="nav-btn" data-page="schedulePage">🗓️<small>الجدول</small></button>
+    <button class="nav-btn" data-page="focusPage">🎯<small>التركيز</small></button>
+    <button class="nav-btn" data-page="statsPage">📊<small>إحصائيات</small></button>
+    <button class="nav-btn" data-page="notesPage">📝<small>ملاحظات</small></button>
+  </nav>
+
+</div>
+
+<script src="App.js"></script>
+</body>
+</html>
