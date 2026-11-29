@@ -590,6 +590,54 @@ async function extractPDFText(file) {
   return fullText.trim();
 }
 
+function organizeStudyText(rawText) {
+  const lines = rawText.split("\n");
+  let html = "";
+  let section = "";
+  let content = [];
+
+  function saveSection() {
+    if (!section && !content.length) return;
+
+    html += `
+      <details class="study-section" open>
+        <summary>${escapeHTML(section || "محتوى الشرح")}</summary>
+        <div class="study-section-content">
+          ${content.map(line => {
+            const value = escapeHTML(line);
+
+            if (/^[-•*]\s/.test(line)) {
+              return `<p class="study-point">🔹 ${value.replace(/^[-•*]\s*/, "")}</p>`;
+            }
+
+            if (!line.trim()) return "<br>";
+
+            return `<p>${value}</p>`;
+          }).join("")}
+        </div>
+      </details>
+    `;
+
+    section = "";
+    content = [];
+  }
+
+  lines.forEach(line => {
+    const isHeading =
+      /^(#{1,3}\s|(\d+[.)-]\s)|عنوان:|الجزء\s)/.test(line.trim());
+
+    if (isHeading) {
+      saveSection();
+      section = line.replace(/^#{1,3}\s*/, "").trim();
+    } else {
+      content.push(line);
+    }
+  });
+
+  saveSection();
+
+  return html;
+}
 
 aiButton.addEventListener("click", async () => {
   try {
@@ -676,12 +724,27 @@ ${text}
       throw new Error("لم يصل رد من الأستاذ الذكي.");
     }
 
-    aiResult.innerHTML = `
-      <div class="panel">
-        <h3>🎓 الأستاذ الذكي - StudyFlow</h3>
-        <div style="white-space:pre-wrap;line-height:1.9">
-          ${escapeHTML(data.text)}
+        aiResult.innerHTML = `
+      <div class="panel study-result">
+
+        <h2>🎓 شرح الشابتر - StudyFlow</h2>
+
+        <p class="muted">
+          النموذج المستخدم: ${escapeHTML(data.provider || "AI")}
+        </p>
+
+        <div class="study-toolbar">
+          <button onclick="document.querySelectorAll('.study-section').forEach(x => x.open = true)">
+            📖 فتح الكل
+          </button>
+
+          <button onclick="document.querySelectorAll('.study-section').forEach(x => x.open = false)">
+            📕 إغلاق الكل
+          </button>
         </div>
+
+        ${organizeStudyText(data.text)}
+
       </div>
     `;
 
