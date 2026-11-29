@@ -1,0 +1,550 @@
+
+const $ = id => document.getElementById(id);
+
+const KEY = "studyflow_complete_v1";
+
+const defaults = {
+  subjects: [
+    "Programming", "Math 0", "Physics",
+    "Discrete", "English", "Qadaia"
+  ],
+  tasks: [],
+  schedule: [],
+  notes: [],
+  focusMinutes: 0,
+  sessions: 0,
+  theme: "dark"
+};
+
+let data;
+
+try {
+  data = {
+    ...defaults,
+    ...JSON.parse(localStorage.getItem(KEY) || "{}")
+  };
+} catch {
+  data = { ...defaults };
+}
+
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(data));
+}
+
+let taskFilter = "all";
+let timerSeconds = 25 * 60;
+let selectedMinutes = 25;
+let timerInterval = null;
+let timerRunning = false;
+let timerMode = "focus";
+let sessionStart = null;
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[c]);
+}
+
+// التنقل بين الصفحات
+function showPage(pageId) {
+  document.querySelectorAll(".page").forEach(page => {
+    page.classList.toggle("active", page.id === pageId);
+  });
+
+  document.querySelectorAll(".nav-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.page === pageId);
+  });
+
+  if (pageId === "homePage") renderHome();
+  if (pageId === "tasksPage") renderTasks();
+  if (pageId === "subjectsPage") renderSubjects();
+  if (pageId === "schedulePage") renderSchedule();
+  if (pageId === "statsPage") renderStats();
+  if (pageId === "notesPage") renderNotes();
+
+  window.scrollTo(0, 0);
+}
+
+document.addEventListener("click", e => {
+  const pageButton = e.target.closest("[data-page]");
+  if (pageButton) showPage(pageButton.dataset.page);
+});
+
+// تاريخ اليوم
+$("todayDate").textContent =
+  new Date().toLocaleDateString("ar-EG", {
+    weekday: "long",
+    day: "numeric",
+    month: "long"
+  });
+
+// قائمة المواد
+function renderSubjectOptions() {
+  $("taskSubject").innerHTML =
+    '<option value="">بدون مادة</option>' +
+    data.subjects.map(s =>
+      `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`
+    ).join("");
+}
+
+// المهام
+$("taskForm").addEventListener("submit", e => {
+  e.preventDefault();
+
+  data.tasks.push({
+    id: Date.now() + Math.random(),
+    title: $("taskInput").value.trim(),
+    subject: $("taskSubject").value,
+    date: $("taskDate").value,
+    priority: $("taskPriority").value,
+    done: false
+  });
+
+  $("taskForm").reset();
+  save();
+  renderTasks();
+  renderHome();
+});
+
+function renderTasks() {
+  const filtered = data.tasks.filter(task => {
+    if (taskFilter === "done") return task.done;
+    if (taskFilter === "pending") return !task.done;
+    return true;
+  });
+
+  $("taskList").innerHTML = filtered.length
+    ? filtered.map(task => `
+      <div class="task-item ${task.done ? "done" : ""}">
+        <input type="checkbox"
+          data-toggle-task="${task.id}"
+          ${task.done ? "checked" : ""}>
+        <div class="task-info">
+          <strong>${escapeHTML(task.title)}</strong>
+          <p class="task-meta">
+            ${escapeHTML(task.subject || "عام")}
+            · ${escapeHTML(task.date || "بدون موعد")}
+          </p>
+          <span class="priority">${escapeHTML(task.priority)}</span>
+        </div>
+        <button class="delete-btn"
+          data-delete-task="${task.id}">×</button>
+      </div>
+    `).join("")
+    : '<div class="panel muted">لا توجد مهام هنا. ابدأ بإضافة مهمة جديدة!</div>';
+
+  renderSubjectOptions();
+}
+
+document.querySelectorAll(".filter").forEach(btn => {
+  if (btn.dataset.filter) {
+    btn.addEventListener("click", () => {
+      taskFilter = btn.dataset.filter;
+      document.querySelectorAll("[data-filter]").forEach(b =>
+        b.classList.toggle("active", b === btn)
+      );
+      renderTasks();
+    });
+  }
+});
+
+document.addEventListener("change", e => {
+  const id = e.target.dataset.toggleTask;
+  if (!id) return;
+
+  const task = data.tasks.find(t => String(t.id) === id);
+  if (task) {
+    task.done = e.target.checked;
+    save();
+    renderTasks();
+    renderHome();
+    renderStats();
+  }
+});
+
+document.addEventListener("click", e => {
+  const id = e.target.dataset.deleteTask;
+  if (!id) return;
+
+  data.tasks = data.tasks.filter(t => String(t.id) !== id);
+  save();
+  renderTasks();
+  renderHome();
+  renderStats();
+});
+
+// الصفحة الرئيسية
+function renderHome() {
+  const total = data.tasks.length;
+  const done = data.tasks.filter(t => t.done).length;
+  const percent = total ? Math.round(done / total * 100) : 0;
+
+  $("homeTasks").textContent = total;
+  $("homeDone").textContent = done;
+  $("homePercent").textContent = percent + "%";
+  $("homeProgress").style.width = percent + "%";
+  $("homeHours").textContent =
+    (data.focusMinutes / 60).toFixed(1);
+  $("homeSubjects").textContent = data.subjects.length;
+
+  const upcoming = data.tasks.filter(t => !t.done).slice(0, 4);
+
+  $("homeTaskList").innerHTML = upcoming.length
+    ? upcoming.map(t => `
+      <div class="task-item">
+        <div class="task-info">
+          <strong>${escapeHTML(t.title)}</strong>
+          <p class="task-meta">${escapeHTML(t.subject || "عام")}</p>
+        </div>
+      </div>
+    `).join("")
+    : '<div class="panel muted">مفيش مهام معلقة، ممتاز! 🎉</div>';
+}
+
+// المواد
+$("subjectForm").addEventListener("submit", e => {
+  e.preventDefault();
+
+  const name = $("subjectInput").value.trim();
+  if (!name) return;
+
+  if (data.subjects.some(s => s.toLowerCase() === name.toLowerCase())) {
+    alert("المادة موجودة بالفعل");
+    return;
+  }
+
+  data.subjects.push(name);
+  $("subjectInput").value = "";
+  save();
+  renderSubjects();
+  renderSubjectOptions();
+  renderHome();
+});
+
+function renderSubjects() {
+  $("subjectList").innerHTML = data.subjects.map((subject, index) => {
+    const related = data.tasks.filter(t => t.subject === subject);
+    const done = related.filter(t => t.done).length;
+    const percent = related.length
+      ? Math.round(done / related.length * 100) : 0;
+
+    return `
+      <div class="subject-card">
+        <h3>📘 ${escapeHTML(subject)}</h3>
+        <div class="progress">
+          <div style="width:${percent}%"></div>
+        </div>
+        <small>${done} من ${related.length} مهام مكتملة</small>
+        <button class="delete-btn"
+          data-delete-subject="${index}"
+          aria-label="حذف المادة">حذف المادة ×</button>
+      </div>
+    `;
+  }).join("");
+}
+
+document.addEventListener("click", e => {
+  const index = e.target.dataset.deleteSubject;
+  if (index === undefined) return;
+
+  if (!confirm("حذف المادة؟ ستظل المهام القديمة موجودة بدون مادة.")) return;
+
+  data.subjects.splice(Number(index), 1);
+  save();
+  renderSubjects();
+  renderSubjectOptions();
+  renderHome();
+});
+
+// الجدول الأسبوعي
+$("scheduleForm").addEventListener("submit", e => {
+  e.preventDefault();
+
+  data.schedule.push({
+    id: Date.now(),
+    title: $("scheduleTitle").value.trim(),
+    day: $("scheduleDay").value,
+    time: $("scheduleTime").value
+  });
+
+  $("scheduleForm").reset();
+  save();
+  renderSchedule();
+});
+
+function renderSchedule() {
+  const days = [
+    "السبت", "الأحد", "الإثنين", "الثلاثاء",
+    "الأربعاء", "الخميس", "الجمعة"
+  ];
+
+  $("scheduleList").innerHTML = days.map(day => {
+    const items = data.schedule
+      .filter(item => item.day === day)
+      .sort((a, b) => a.time.localeCompare(b.time));
+
+    return `
+      <div class="panel">
+        <h3>${day}</h3>
+        ${items.length ? items.map(item => `
+          <div class="schedule-item">
+            <div class="task-info">
+              <strong>${escapeHTML(item.title)}</strong>
+              <p class="task-meta">${escapeHTML(item.time)}</p>
+            </div>
+            <button class="delete-btn"
+              data-delete-schedule="${item.id}">×</button>
+          </div>
+        `).join("") : '<p class="muted">لا توجد جلسات لهذا اليوم.</p>'}
+      </div>
+    `;
+  }).join("");
+}
+
+document.addEventListener("click", e => {
+  const id = e.target.dataset.deleteSchedule;
+  if (!id) return;
+
+  data.schedule = data.schedule.filter(x => String(x.id) !== id);
+  save();
+  renderSchedule();
+});
+
+// مؤقت التركيز
+function updateTimerDisplay() {
+  const mins = Math.floor(timerSeconds / 60);
+  const secs = timerSeconds % 60;
+
+  $("timerDisplay").textContent =
+    String(mins).padStart(2, "0") + ":" +
+    String(secs).padStart(2, "0");
+}
+
+function stopTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+  timerRunning = false;
+  $("timerStart").textContent = "ابدأ";
+}
+
+function startTimer() {
+  if (timerRunning) {
+    stopTimer();
+    return;
+  }
+
+  timerRunning = true;
+  sessionStart = Date.now();
+  $("timerStart").textContent = "إيقاف مؤقت";
+
+  timerInterval = setInterval(() => {
+    timerSeconds--;
+    updateTimerDisplay();
+
+    if (timerSeconds <= 0) {
+      stopTimer();
+
+      if (timerMode === "focus") {
+        data.focusMinutes += selectedMinutes;
+        data.sessions++;
+        save();
+        alert("أحسنت! انتهت جلسة التركيز 🎉");
+      } else {
+        alert("انتهت الاستراحة. حان وقت التركيز!");
+      }
+
+      renderHome();
+      renderStats();
+      $("focusSessions").textContent =
+        "جلسات مكتملة: " + data.sessions;
+      timerSeconds = selectedMinutes * 60;
+      updateTimerDisplay();
+    }
+  }, 1000);
+}
+
+$("timerStart").addEventListener("click", startTimer);
+
+$("timerReset").addEventListener("click", () => {
+  stopTimer();
+  timerSeconds = selectedMinutes * 60;
+  updateTimerDisplay();
+});
+
+document.querySelectorAll("[data-minutes]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    stopTimer();
+    selectedMinutes = Number(btn.dataset.minutes);
+    timerMode = selectedMinutes === 5 ? "break" : "focus";
+    timerSeconds = selectedMinutes * 60;
+
+    $("timerMode").textContent =
+      timerMode === "break" ? "وقت الاستراحة" : "وقت التركيز";
+
+    document.querySelectorAll("[data-minutes]").forEach(b =>
+      b.classList.toggle("active", b === btn)
+    );
+
+    updateTimerDisplay();
+  });
+});
+
+$("focusSessions").textContent =
+  "جلسات مكتملة: " + data.sessions;
+
+// الإحصائيات
+function renderStats() {
+  const total = data.tasks.length;
+  const done = data.tasks.filter(t => t.done).length;
+  const percent = total ? Math.round(done / total * 100) : 0;
+
+  $("statsPercent").textContent = percent + "%";
+  $("statsProgress").style.width = percent + "%";
+  $("statsTotal").textContent = total;
+  $("statsDone").textContent = done;
+  $("statsMinutes").textContent = data.focusMinutes;
+  $("statsSessions").textContent = data.sessions;
+
+  $("subjectStats").innerHTML = data.subjects.map(subject => {
+    const related = data.tasks.filter(t => t.subject === subject);
+    const completed = related.filter(t => t.done).length;
+    const value = related.length
+      ? Math.round(completed / related.length * 100) : 0;
+
+    return `
+      <div style="margin:18px 0">
+        <div class="progress-info">
+          <span>${escapeHTML(subject)}</span>
+          <strong>${value}%</strong>
+        </div>
+        <div class="progress"><div style="width:${value}%"></div></div>
+      </div>
+    `;
+  }).join("") || '<p class="muted">أضف موادك لعرض تقدمك.</p>';
+}
+
+// الملاحظات
+$("noteForm").addEventListener("submit", e => {
+  e.preventDefault();
+
+  data.notes.unshift({
+    id: Date.now(),
+    title: $("noteTitle").value.trim(),
+    content: $("noteContent").value.trim()
+  });
+
+  $("noteForm").reset();
+  save();
+  renderNotes();
+});
+
+function renderNotes() {
+  $("notesList").innerHTML = data.notes.length
+    ? data.notes.map(note => `
+      <div class="note-item">
+        <div class="note-info">
+          <strong>${escapeHTML(note.title)}</strong>
+          <p class="task-meta">${escapeHTML(note.content)}</p>
+        </div>
+        <button class="delete-btn"
+          data-delete-note="${note.id}">×</button>
+      </div>
+    `).join("")
+    : '<div class="panel muted">لم تحفظ أي ملاحظات حتى الآن.</div>';
+}
+
+document.addEventListener("click", e => {
+  const id = e.target.dataset.deleteNote;
+  if (!id) return;
+
+  data.notes = data.notes.filter(n => String(n.id) !== id);
+  save();
+  renderNotes();
+});
+
+// الإعدادات
+function applyTheme() {
+  document.body.classList.toggle("light", data.theme === "light");
+}
+
+$("settingsBtn").addEventListener("click", () => {
+  showPage("settingsPage");
+});
+
+$("themeBtn").addEventListener("click", () => {
+  data.theme = data.theme === "dark" ? "light" : "dark";
+  save();
+  applyTheme();
+});
+
+$("exportBtn").addEventListener("click", () => {
+  const blob = new Blob(
+    [JSON.stringify(data, null, 2)],
+    { type: "application/json" }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "StudyFlow-backup.json";
+  link.click();
+  URL.revokeObjectURL(url);
+});
+
+$("importBtn").addEventListener("click", () => {
+  $("importFile").click();
+});
+
+$("importFile").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  try {
+    const imported = JSON.parse(await file.text());
+
+    if (!imported || !Array.isArray(imported.tasks) ||
+        !Array.isArray(imported.subjects) ||
+        !Array.isArray(imported.schedule) ||
+        !Array.isArray(imported.notes)) {
+      throw new Error("Invalid backup");
+    }
+
+    if (!confirm("استيراد النسخة سيستبدل البيانات الحالية. هل تريد المتابعة؟")) return;
+
+    data = { ...defaults, ...imported };
+    save();
+    location.reload();
+  } catch {
+    alert("ملف النسخة الاحتياطية غير صالح.");
+  } finally {
+    e.target.value = "";
+  }
+});
+
+$("clearBtn").addEventListener("click", () => {
+  if (!confirm("هل أنت متأكد؟ سيتم حذف جميع بياناتك نهائياً.")) return;
+
+  data = {
+    ...defaults,
+    subjects: [...defaults.subjects]
+  };
+
+  save();
+  stopTimer();
+  location.reload();
+});
+
+// تشغيل التطبيق
+applyTheme();
+renderSubjectOptions();
+renderHome();
+renderTasks();
+renderSubjects();
+renderSchedule();
+renderStats();
+renderNotes();
+updateTimerDisplay();
