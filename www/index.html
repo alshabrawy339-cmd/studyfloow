@@ -22,6 +22,72 @@
 
   <main id="mainContent">
 
+  
+<section class="page" id="aiPage">
+
+  <div class="page-heading">
+    <h1>المساعد الذكي 🤖</h1>
+    <p class="muted">
+      حوّل شابتر الكلية إلى شرح وملخص احترافي.
+    </p>
+  </div>
+
+  <div class="panel">
+
+    <h3>📚 اختر طريقة إدخال الشابتر</h3>
+
+    <label>رفع ملف PDF</label>
+    <input
+      type="file"
+      id="chapterFile"
+      accept=".pdf,application/pdf"
+    >
+
+    <label>أو الصق نص الشابتر هنا</label>
+    <textarea
+      id="chapterText"
+      placeholder="الصق محتوى المحاضرة أو الشابتر هنا..."
+    ></textarea>
+
+    <label>اسم المادة</label>
+    <input
+      id="chapterSubject"
+      placeholder="مثلاً: Programming"
+    >
+
+    <label>اسم الشابتر</label>
+    <input
+      id="chapterName"
+      placeholder="مثلاً: Data Structures"
+    >
+
+    <h3>🌍 لغة الملخص</h3>
+
+    <p class="muted">
+      عربي مع المصطلحات الإنجليزية
+    </p>
+
+    <label>مستوى الشرح</label>
+    <select id="chapterLevel">
+      <option value="simple">مبسط للمبتدئين</option>
+      <option value="medium">متوسط</option>
+      <option value="advanced">تفصيلي ومتقدم</option>
+    </select>
+
+    <button
+      class="primary-btn full"
+      id="generateSummary"
+    >
+      ✨ إنشاء الملخص الذكي
+    </button>
+
+  </div>
+
+  <div id="aiResult"></div>
+
+</section>
+
+    
     <section class="page active" id="homePage">
       <div class="hero">
         <p>أهلاً بيك يا بطل 👋</p>
@@ -212,13 +278,28 @@
         <input type="file" id="importFile" accept=".json" hidden>
         <button id="clearBtn" class="danger">🗑️ مسح جميع البيانات</button>
       </div>
-      <p class="muted center">StudyFlow © 2026</p>
+      
+<div class="creator-card">
+  <div class="creator-icon">✦</div>
+  <p>StudyFlow © 2026</p>
+  <p class="creator-label">Designed & Developed by</p>
+  <h3>Mohamed Elshabrawy</h3>
+  <p class="creator-love">
+    Built with passion for Computer Science students 💜
+  </p>
+</div>
+
       <p class="muted center">خطوة صغيرة كل يوم تصنع فرقاً كبيراً 💜</p>
     </section>
 
   </main>
 
   <nav class="bottom-nav">
+    <button class="nav-btn"
+        data-page="aiPage">
+  🤖
+  <small>المساعد الذكي</small>
+    </button>
     <button class="nav-btn active" data-page="homePage">🏠<small>الرئيسية</small></button>
     <button class="nav-btn" data-page="tasksPage">☑️<small>المهام</small></button>
     <button class="nav-btn" data-page="subjectsPage">📚<small>المواد</small></button>
