@@ -639,6 +639,7 @@ aiButton.addEventListener("click", async () => {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
+          model: $("aiModel").value,
           prompt: `
 أنت أستاذ جامعي أكاديمي في تطبيق StudyFlow.
 
